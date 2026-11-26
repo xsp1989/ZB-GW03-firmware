@@ -94,7 +94,7 @@
 #define USE_ZIGBEE_EEPROM // T24C512A
 #define USE_TCP_BRIDGE
 #undef USE_ZIGBEE_CHANNEL
-#define USE_ZIGBEE_CHANNEL 11 // (11-26)
+#define USE_ZIGBEE_CHANNEL 26 // (11-26)
 
 #define USE_ETHERNET
 #undef ETH_TYPE
@@ -102,5 +102,13 @@
 #undef ETH_CLKMODE
 #define ETH_CLKMODE 3 // ETH_CLOCK_GPIO17_OUT
 #undef ETH_ADDRESS
-#define ETH_ADDRESS 1 // PHY1
+#define ETH_ADDRESS 1 // PHY1	
+
+#define USE_BERRY_CRYPTO_PBKDF2_HMAC_SHA256    // PBKDF2 with HMAC SHA256, used in Matter protocol
+#define USE_BERRY_CRYPTO_HKDF_SHA256      // HKDF with HMAC SHA256, used in Matter protocol
+#define USE_BERRY_CRYPTO_SPAKE2P_MATTER   // SPAKE2+ used in Matter 1.0, complete name is SPAKE2+-P256-SHA256-HKDF-SHA256-HMAC-SHA256
+#define USE_BERRY_CRYPTO_RSA              // RSA primitives including JWT RS256 (3.9KB flash)
+#define USE_MATTER_DEVICE                      // Enable Matter device support (+380KB)
+
+
 #endif
