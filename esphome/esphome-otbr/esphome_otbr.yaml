@@ -1,0 +1,197 @@
+
+substitutions:
+  name: zb-gw03
+
+esphome:
+  name: zb-gw03
+  project:
+    name: syssi.esphome-zb-gw03
+    version: 2.0.1
+  on_boot:
+    - priority: 600.0
+      then:
+        - switch.turn_off: download_mode
+  friendly_name: zb-gw03
+  build_path: build/zb-gw03
+  area: ''
+  platformio_options: {}
+  includes: []
+  libraries: []
+  name_add_mac_suffix: false
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+    version: recommended
+    sdkconfig_options:
+      CONFIG_OPENTHREAD_RX_ON_WHEN_IDLE: "n"
+      
+  flash_size: 4MB
+  variant: ESP32
+
+external_components:
+  - source:
+      url: https://github.com/oxan/esphome-stream-server.git
+      ref: master
+      type: git
+    refresh: 1d
+    components: all
+
+ota:
+  - platform: esphome
+    password: !secret zb_gw03__encryption_key
+    port: 3232
+    allow_partition_access: true
+
+logger:
+  level: VERY_VERBOSE
+  baud_rate: 921600
+  tx_buffer_size: 512
+  deassert_rts_dtr: false
+  hardware_uart: UART0
+  logs: {}
+
+api:
+  encryption:
+    key: +M1qAnVlWCV5IXLRyYlNf+ugLGU55o3T5qfJe39uy4w=
+  port: 6053
+  reboot_timeout: 15min
+
+switch:
+  - platform: restart
+    name: zb-gw03 Restart
+    disabled_by_default: false
+    restore_mode: ALWAYS_OFF
+    entity_category: config
+    icon: mdi:restart
+
+  - platform: gpio
+    id: download_mode
+    pin:
+      number: 12
+      mode:
+        output: true
+        input: false
+        open_drain: false
+        pullup: false
+        pulldown: false
+      inverted: false
+      ignore_strapping_warning: false
+      drive_strength: 20.0
+    name: zb-gw03 Zigbee Download Mode
+    inverted: true
+    restore_mode: ALWAYS_OFF
+    disabled_by_default: false
+    interlock_wait_time: 0ms
+
+status_led:
+  pin:
+    number: 15
+    inverted: true
+    mode:
+      output: true
+      input: false
+      open_drain: false
+      pullup: false
+      pulldown: false
+    ignore_strapping_warning: false
+    drive_strength: 20.0
+
+light:
+  - platform: monochromatic
+    name: zb-gw03 green led
+    output: output0
+    disabled_by_default: false
+    restore_mode: ALWAYS_ON
+    gamma_correct: 2.8
+    default_transition_length: 1s
+    flash_transition_length: 0s
+
+output:
+  - platform: ledc
+    pin:
+      number: 14
+      mode:
+        output: true
+        input: false
+        open_drain: false
+        pullup: false
+        pulldown: false
+      inverted: false
+      ignore_strapping_warning: false
+      drive_strength: 20.0
+    id: output0
+    inverted: true
+    zero_means_zero: false
+    frequency: 1000.0
+
+i2c:
+  - id: i2c_bus
+    sda: 33
+    scl: 32
+    scan: true
+    frequency: 50000.0
+
+binary_sensor:
+  - platform: gpio
+    name: zb-gw03 Zigbee Reset Button
+    pin:
+      number: 34
+      inverted: true
+      mode:
+        input: true
+        output: false
+        open_drain: false
+        pullup: false
+        pulldown: false
+      ignore_strapping_warning: false
+      drive_strength: 20.0
+    on_press:
+      - then:
+          - switch.turn_off: download_mode
+    disabled_by_default: false
+
+# OpenThread Border Router configuration
+openthread:
+  device_type: FTD
+  channel: 26
+  network_name: OpenThread-8f28
+  pan_id: 0x8f28
+  ext_pan_id: 0xd63e8e3e495ebbc3
+  pskc: 0xc23a76e98f1a6483639b1ac1271e2e27
+  mesh_local_prefix: fd53:145f:ed22:ad81::/64
+  force_dataset: true
+
+  border_router:
+    backbone: ethernet
+    rcp:
+      rx_pin: GPIO4
+      tx_pin: GPIO2
+      reset_pin: GPIO13
+      baud_rate: 230400
+
+  core_options:
+    OPENTHREAD_CONFIG_COAP_BLOCKWISE_TRANSFER_ENABLE: "1"
+    OPENTHREAD_CONFIG_MAC_DEFAULT_MAX_FRAME_RETRIES_DIRECT: "5"
+    
+  network_key: !secret zb_gw03__encryption_key
+
+#wifi:
+#  ssid: !secret wifi_ssid
+#  password: !secret wifi_password
+  
+ethernet:
+  type: LAN8720
+  mdc_pin: 23
+  mdio_pin: 18
+  phy_addr: 1
+  power_pin: 16
+  domain: .local
+  use_address: zb-gw03.local
+  clk:
+    pin: GPIO17
+    mode: CLK_OUT
+    
+network:
+  enable_ipv6: true
