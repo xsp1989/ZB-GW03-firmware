@@ -1,0 +1,6 @@
+# ESPHome build trees
+esphome/**/.esphome/
+
+# Python bytecode
+__pycache__/
+*.pyc

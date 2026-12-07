@@ -1,0 +1,296 @@
+name: Build & Release ESPHome Serial Server
+
+# Builds esphome/esphome-serial-server/zb-gw03.yaml and publishes the images as a
+# GitHub release. The release version comes from `esphome.project.version` in the
+# YAML file, so bumping that value is what triggers a new release:
+#   - push to main (only when the ESPHome project or this workflow changes)
+#   - manual run (workflow_dispatch), with an optional force rebuild
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'esphome/esphome-serial-server/**'
+      - '.github/workflows/esphome-serial-server.yml'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Rebuild and overwrite the release for the current project.version'
+        required: false
+        type: boolean
+        default: false
+      esphome_version:
+        description: 'ESPHome version to build with (leave empty to use the pinned default)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: esphome-serial-server-build
+  cancel-in-progress: false
+
+env:
+  PROJECT_DIR: esphome/esphome-serial-server
+  YAML_FILE: zb-gw03.yaml
+  DEVICE_NAME: zb-gw03
+  # Pinned for reproducible releases; override per run with the esphome_version input.
+  ESPHOME_VERSION: '2026.11.2'
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Read the project version and decide whether a release is needed
+  # ---------------------------------------------------------------------------
+  prepare:
+    name: Resolve version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      skip: ${{ steps.skip.outputs.skip }}
+      esphome_version: ${{ steps.esphome.outputs.esphome_version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read project.version from the YAML
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          path = Path(os.environ["PROJECT_DIR"]) / os.environ["YAML_FILE"]
+          lines = path.read_text(encoding="utf-8").splitlines()
+
+          version = None
+          in_project = False
+          for line in lines:
+              if re.match(r"^  project:\s*$", line):
+                  in_project = True
+                  continue
+              if in_project:
+                  if not line.startswith("    "):
+                      break
+                  match = re.match(r"^    version:\s*(\S+)\s*$", line)
+                  if match:
+                      version = match.group(1).strip("'\"")
+                      break
+
+          if not version:
+              sys.exit(f"could not find esphome.project.version in {path}")
+
+          print(f"version={version}")
+          print(f"tag=esphome-v{version}")
+          PY
+
+      - name: Check whether the release already exists
+        id: skip
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          FORCE: ${{ inputs.force || false }}
+        run: |
+          set -euo pipefail
+          if [ "${FORCE}" != "true" ] && gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::notice::Release ${TAG} already exists; skipping build (set force to rebuild)"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Resolve ESPHome version
+        id: esphome
+        shell: bash
+        env:
+          INPUT_ESPHOME_VERSION: ${{ inputs.esphome_version }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_ESPHOME_VERSION}" ]; then
+            echo "esphome_version=${INPUT_ESPHOME_VERSION}" >> "$GITHUB_OUTPUT"
+          else
+            echo "esphome_version=${ESPHOME_VERSION}" >> "$GITHUB_OUTPUT"
+          fi
+
+  # ---------------------------------------------------------------------------
+  # 2. Compile and package the firmware
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build firmware
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Cache ESPHome build tree and toolchains
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/esphome
+            ~/.espressif
+            ~/.platformio
+            esphome/esphome-serial-server/.esphome
+          key: esphome-${{ runner.os }}-${{ needs.prepare.outputs.esphome_version }}-${{ hashFiles('esphome/esphome-serial-server/zb-gw03.yaml', 'esphome/esphome-serial-server/components/**', 'esphome/esphome-serial-server/addons.js') }}
+          restore-keys: |
+            esphome-${{ runner.os }}-${{ needs.prepare.outputs.esphome_version }}-
+            esphome-${{ runner.os }}-
+
+      - name: Install ESPHome
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install "esphome==${{ needs.prepare.outputs.esphome_version }}"
+          python -m esphome version
+
+      - name: Compile
+        working-directory: esphome/esphome-serial-server
+        shell: bash
+        run: python -m esphome compile "$YAML_FILE"
+
+      - name: Package release assets
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          BUILD="${PROJECT_DIR}/.esphome/build/${DEVICE_NAME}"
+          DIST="dist"
+          rm -rf "$DIST"
+          mkdir -p "$DIST"
+
+          app="${BUILD}/build/${DEVICE_NAME}.bin"
+          ota="${BUILD}/build/firmware.ota.bin"
+          factory="${BUILD}/build/firmware.factory.bin"
+
+          # Fall back to the PlatformIO layout if the build used that toolchain.
+          [ -f "$app" ] || app="${BUILD}/.pioenvs/${DEVICE_NAME}/firmware.bin"
+          [ -f "$ota" ] || ota="${BUILD}/.pioenvs/${DEVICE_NAME}/firmware.ota.bin"
+
+          if [ ! -f "$app" ]; then
+            echo "::error::application image not found under ${BUILD}"
+            exit 1
+          fi
+          cp "$app" "${DIST}/${DEVICE_NAME}-${VERSION}.bin"
+
+          if [ -f "$ota" ]; then
+            cp "$ota" "${DIST}/${DEVICE_NAME}-${VERSION}.ota.bin"
+          else
+            echo "::warning::no OTA image was produced"
+          fi
+
+          if [ -f "$factory" ]; then
+            cp "$factory" "${DIST}/${DEVICE_NAME}-${VERSION}.factory.bin"
+          else
+            echo "::warning::no factory (full-flash) image was produced"
+          fi
+
+          cp "${PROJECT_DIR}/${YAML_FILE}" "${DIST}/${DEVICE_NAME}-${VERSION}.yaml"
+          (cd "$DIST" && sha256sum * > SHA256SUMS.txt)
+          ls -lh "$DIST"
+          cat "${DIST}/SHA256SUMS.txt"
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: esphome-serial-server
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # 3. Publish the release
+  # ---------------------------------------------------------------------------
+  release:
+    name: Publish release
+    needs: [prepare, build]
+    if: needs.prepare.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download firmware artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: esphome-serial-server
+          path: artifacts
+
+      - name: Create or update GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          ESPHOME_VER: ${{ needs.prepare.outputs.esphome_version }}
+        run: |
+          set -euo pipefail
+          NOTES="$RUNNER_TEMP/release-notes.md"
+
+          {
+            echo "## ZB-GW03 · ESPHome Serial Server v${VERSION}"
+            echo
+            echo "Firmware for the ZB-GW03 (ESP32 + LAN8720 Ethernet + EFR32MG21 Zigbee), built with ESPHome **${ESPHOME_VER}** from [\`esphome/esphome-serial-server/zb-gw03.yaml\`](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/esphome/esphome-serial-server/zb-gw03.yaml)."
+            echo
+            echo "The ESP32 bridges Ethernet to the on-board EZSP coordinator over UART and exposes it in three ways:"
+            echo
+            echo "- **UART-to-TCP bridge** on port \`6638\` — connect Zigbee2MQTT/ZHA directly (\`adapter: ember\`)."
+            echo "- **ESPHome serial proxy** over the native API — for aioesphomeapi / serialx clients."
+            echo "- **Web UI** on port \`80\` — includes the EFR32MG21 firmware upgrade panel."
+            echo
+            echo "### Files"
+            echo
+            echo "| File | Purpose |"
+            echo "| --- | --- |"
+            echo "| \`${DEVICE_NAME}-${VERSION}.factory.bin\` | Full-flash image for the first serial flash (write at \`0x0\`) |"
+            echo "| \`${DEVICE_NAME}-${VERSION}.ota.bin\` | Application image for OTA updates (ESPHome dashboard, \`esphome upload --file\`, or the web UI) |"
+            echo "| \`${DEVICE_NAME}-${VERSION}.bin\` | Application image (same firmware, plain name) |"
+            echo "| \`${DEVICE_NAME}-${VERSION}.yaml\` | ESPHome configuration used for this build |"
+            echo "| \`SHA256SUMS.txt\` | SHA-256 checksums |"
+            echo
+            echo "### Flashing"
+            echo
+            echo "First install over serial:"
+            echo
+            echo '```'
+            echo "esptool.py --chip esp32 --baud 460800 write_flash 0x0 ${DEVICE_NAME}-${VERSION}.factory.bin"
+            echo '```'
+            echo
+            echo "Updates over the network:"
+            echo
+            echo "- ESPHome dashboard: **Install → Manual download → OTA** and pick \`${DEVICE_NAME}-${VERSION}.ota.bin\`"
+            echo "- CLI: \`esphome upload zb-gw03.yaml --device DEVICE_IP --file ${DEVICE_NAME}-${VERSION}.ota.bin\`"
+            echo "- Web UI: \`http://<ip>/\` → firmware upgrade"
+            echo
+            echo "After boot the gateway is reachable at \`zb-gw03.local\`: port \`6638\` for Zigbee2MQTT/ZHA, \`6053\` for the ESPHome API, \`3232\` for ESPHome OTA and \`80\` for the web UI."
+            echo
+            echo "> Zigbee2MQTT/ZHA connect through the UART-to-TCP bridge; the ESPHome serial proxy serves aioesphomeapi / serialx clients."
+          } > "$NOTES"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; overwriting assets and notes (force mode)"
+            gh release upload "$TAG" artifacts/* --clobber
+            gh release edit "$TAG" \
+              --title "ESPHome Serial Server v${VERSION} for ZB-GW03" \
+              --notes-file "$NOTES"
+          else
+            gh release create "$TAG" artifacts/* \
+              --target "$GITHUB_SHA" \
+              --title "ESPHome Serial Server v${VERSION} for ZB-GW03" \
+              --notes-file "$NOTES"
+          fi
+
+          gh release view "$TAG" --json url --jq '.url'

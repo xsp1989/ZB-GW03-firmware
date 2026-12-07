@@ -1,161 +1,216 @@
 substitutions:
   name: zb-gw03
+  device_description: ZB-GW03 Zigbee gateway (ESP32 + EFR32 EZSP NCP)
+
 esphome:
-  name: zb-gw03
+  name: ${name}
+  friendly_name: ZB-GW03
   comment: ${device_description}
   project:
     name: syssi.esphome-zb-gw03
-    version: 2.0.1
+    version: 2.1.0
   on_boot:
-  - priority: 600.0
-    then:
-    - switch.turn_off:
-        id: download_mode
-    - switch.turn_on:
-        id: zigbee_reset
-  friendly_name: zb-gw03
-  build_path: build/zb-gw03
-  area: ''
-  platformio_options: {}
-  includes: []
-  libraries: []
+    - priority: 600.0
+      then:
+        - switch.turn_off: download_mode
+        - switch.turn_on: zigbee_reset
   name_add_mac_suffix: false
-  min_version: 2023.12.5
+
 esp32:
   board: esp32dev
-  framework:
-    version: 2.0.5
-    source: ~3.20005.0
-    platform_version: platformio/espressif32@5.4.0
-    type: arduino
-  flash_size: 4MB
   variant: ESP32
+  flash_size: 4MB
+  # An EFR32 upgrade blocks the main loop twice on pin timing (about 500 ms to enter
+  # the bootloader and 110 ms to reset it) plus the httpd 4 KB sector writes, so the
+  # default 5 s is too tight. 15 s only keeps long operations from being killed; a loop
+  # that really hangs still triggers the panic reboot.
+  watchdog_timeout: 15s
+  framework:
+    type: esp-idf
+
+# Local external components:
+#   serial_proxy   - maintained fork of the upstream serial_proxy (same component name).
+#                    Upstream drains the UART whenever a subscriber is connected (stealing
+#                    the EFR32 bootloader ACK/NAK) and silently drops trailing bytes when
+#                    the TX buffer is full. See the component header for details.
+#   efr32_ota      - EFR32 firmware upgrade
+#   ezsp_proxy_tap - ASH acknowledgement proxy
 external_components:
-- source:
-    url: https://github.com/oxan/esphome-stream-server.git
-    ref: master
-    type: git
-  refresh: 1d
-  components: all
+  - source:
+      type: local
+      path: components
+    components: [serial_proxy, efr32_ota, ezsp_proxy_tap, uart_tcp]
+
+web_server:
+  port: 80
+  version: 3
+  log: true
+  # Adds the "EFR32MG21 firmware upgrade" section to the native page (compiled into
+  # the firmware and served as /0.js). Do not set local: true -- the inline page does
+  # not load /0.js, so the add-on would be ignored.
+  js_include: "addons.js"
+  auth:
+    username: admin
+    password: LxgupdfIMqYCHtMn-3wy2b3h
+    type: digest
+
+# EFR32MG21 firmware upgrade, served through the web_server above at /api/efr32/ota
+efr32_ota:
+  uart_id: uart_zigbee
+  # GPIO13 (nRST) / GPIO12 (bootloader); both switches are inverted: true
+  reset_switch: zigbee_rst
+  bootloader_switch: download_mode
+  # Takes the UART away from serial_proxy while the upgrade runs
+  serial_proxy_id: zigbee_serial_proxy
+  # Also takes it away from uart_tcp (the z2m tcp:// port); otherwise the bridge would
+  # read the bootloader ACK/NAK and z2m writes would be injected into the XMODEM stream.
+  uart_tcp_id: zigbee_tcp
+  # Logs the raw bootloader output byte by byte; useful while debugging an upgrade
+  verbose: true
+
 ota:
-  password: cafce52688407769ab6c383f4419bbdb
-  safe_mode: true
-  port: 3232
+  - platform: esphome
+    password: cafce52688407769ab6c383f4419bbdb
+    port: 3232
+  - platform: web_server
+
+safe_mode:
   reboot_timeout: 5min
   num_attempts: 10
+
 logger:
   level: DEBUG
   baud_rate: 115200
   tx_buffer_size: 512
   deassert_rts_dtr: false
   hardware_uart: UART0
-  logs: {}
+
 api:
   encryption:
     key: 2gbmgdRlWfHtXN64nVSec4FaGVFV/BIDhbp1/Ttd3xA=
   port: 6053
-  password: ''
   reboot_timeout: 15min
+
 uart:
-- id: uart_zigbee
-  rx_pin:
-    number: 4
-    mode:
-      input: true
-      output: false
-      open_drain: false
-      pullup: false
-      pulldown: false
-    inverted: false
-    ignore_strapping_warning: false
-    drive_strength: 20.0
-  tx_pin:
-    number: 2
-    mode:
-      output: true
-      input: false
-      open_drain: false
-      pullup: false
-      pulldown: false
-    inverted: false
-    ignore_strapping_warning: false
-    drive_strength: 20.0
-  baud_rate: 115200
-  rx_buffer_size: 256
-  stop_bits: 1
-  data_bits: 8
-  parity: NONE
-stream_server:
-- uart_id: uart_zigbee
-  port: 6638
-  buffer_size: 128
+  - id: uart_zigbee
+    rx_pin:
+      number: 4
+      mode:
+        input: true
+        output: false
+        open_drain: false
+        pullup: false
+        pulldown: false
+      inverted: false
+      drive_strength: 20.0
+    tx_pin:
+      number: 2
+      mode:
+        output: true
+        input: false
+        open_drain: false
+        pullup: false
+        pulldown: false
+      inverted: false
+      drive_strength: 20.0
+    baud_rate: 115200
+    data_bits: 8
+    parity: NONE
+    stop_bits: 1
+    # The serial proxy pushes data straight to the socket; a slightly larger buffer
+    # holds a client's single write.
+    rx_buffer_size: 256
+    tx_buffer_size: 512
+
+# Raw UART-to-TCP bridge (direct z2m connection). components/uart_tcp is a local fork of
+# the built-in uart_tcp that adds acquire()/release(): efr32_ota pauses forwarding during
+# an upgrade and resumes it afterwards, so z2m does not have to be disconnected manually.
+#   z2m configuration.yaml -> serial: { port: tcp://<ip>:6638, adapter: ember, rtscts: false }
+uart_tcp:
+  - id: zigbee_tcp
+    uart_id: uart_zigbee
+    role: server
+    port: 6638
+
+# Serial proxy: exposes the EZSP NCP UART over the ESPHome native API.
+# The client is aioesphomeapi / serialx, not Zigbee2MQTT (z2m does not support it).
+# Uses components/serial_proxy, registered under the upstream serial_proxy name; the
+# API protocol is unchanged, so serialx needs no modification.
+serial_proxy:
+  - id: zigbee_serial_proxy
+    uart_id: uart_zigbee
+    name: ZB-GW03 Zigbee EZSP
+    port_type: TTL
+
+# Sends frame acknowledgements on behalf of the EZSP NCP, so a slow gateway-to-client
+# link does not make the NCP reset on timeout. Active only when the client switches the
+# port to PROTOCOL mode (for example serialx).
+ezsp_proxy_tap:
+  serial_proxy_id: zigbee_serial_proxy
+
 switch:
-- platform: restart
-  name: zb-gw03 Restart
-  disabled_by_default: false
-  restore_mode: ALWAYS_OFF
-  entity_category: config
-  icon: mdi:restart
-- platform: template
-  id: zigbee_reset
-  name: zb-gw03 Zigbee Reset
-  turn_on_action:
-    then:
-    - switch.turn_on:
-        id: zigbee_rst
-    - delay: 10ms
-    - switch.turn_off:
-        id: zigbee_rst
-  disabled_by_default: false
-  restore_mode: ALWAYS_OFF
-  optimistic: false
-  assumed_state: false
-- platform: gpio
-  id: zigbee_rst
-  pin:
-    number: 13
-    mode:
-      output: true
-      input: false
-      open_drain: false
-      pullup: false
-      pulldown: false
-    inverted: false
-    ignore_strapping_warning: false
-    drive_strength: 20.0
-  name: zb-gw03 Zigbee nRST
-  inverted: true
-  internal: true
-  restore_mode: ALWAYS_OFF
-  disabled_by_default: false
-  interlock_wait_time: 0ms
-- platform: gpio
-  id: download_mode
-  pin:
-    number: 12
-    mode:
-      output: true
-      input: false
-      open_drain: false
-      pullup: false
-      pulldown: false
-    inverted: false
-    ignore_strapping_warning: false
-    drive_strength: 20.0
-  name: zb-gw03 Zigbee Download Mode
-  inverted: true
-  restore_mode: ALWAYS_OFF
-  disabled_by_default: false
-  interlock_wait_time: 0ms
+  - platform: restart
+    name: Restart
+    entity_category: config
+    icon: mdi:restart
+  - platform: template
+    id: zigbee_reset
+    name: Zigbee Reset
+    icon: mdi:restart-alert
+    optimistic: false
+    assumed_state: false
+    restore_mode: ALWAYS_OFF
+    turn_on_action:
+      - switch.turn_on: zigbee_rst
+      - delay: 10ms
+      - switch.turn_off: zigbee_rst
+  - platform: gpio
+    id: zigbee_rst
+    name: Zigbee nRST
+    internal: true
+    pin:
+      number: 13
+      mode:
+        output: true
+        input: false
+        open_drain: false
+        pullup: false
+        pulldown: false
+      inverted: false
+      drive_strength: 20.0
+    inverted: true
+    restore_mode: ALWAYS_OFF
+    interlock_wait_time: 0ms
+  - platform: gpio
+    id: download_mode
+    name: Zigbee Download Mode
+    icon: mdi:download-network
+    pin:
+      number: 12
+      mode:
+        output: true
+        input: false
+        open_drain: false
+        pullup: false
+        pulldown: false
+      inverted: false
+      drive_strength: 20.0
+    inverted: true
+    restore_mode: ALWAYS_OFF
+    interlock_wait_time: 0ms
+
 ethernet:
   type: LAN8720
   mdc_pin: 23
   mdio_pin: 18
-  clk_mode: GPIO17_OUT
+  clk:
+    mode: CLK_OUT
+    pin: GPIO17
   phy_addr: 1
   power_pin: 16
   domain: .local
-  use_address: zb-gw03.local
+  use_address: ${name}.local
+
 status_led:
   pin:
     number: 15
@@ -166,70 +221,47 @@ status_led:
       open_drain: false
       pullup: false
       pulldown: false
-    ignore_strapping_warning: false
     drive_strength: 20.0
-light:
-- platform: monochromatic
-  name: zb-gw03 green led
-  output: output0
-  disabled_by_default: false
-  restore_mode: ALWAYS_ON
-  gamma_correct: 2.8
-  default_transition_length: 1s
-  flash_transition_length: 0s
+
 output:
-- platform: ledc
-  pin:
-    number: 14
-    mode:
-      output: true
-      input: false
-      open_drain: false
-      pullup: false
-      pulldown: false
-    inverted: false
-    ignore_strapping_warning: false
-    drive_strength: 20.0
-  id: output0
-  inverted: true
-  zero_means_zero: false
-  frequency: 1000.0
-i2c:
-- id: i2c_bus
-  sda: 33
-  scl: 32
-  scan: true
-  frequency: 50000.0
-binary_sensor:
-- platform: gpio
-  name: zb-gw03 Zigbee Reset Button
-  pin:
-    number: 34
+  - platform: ledc
+    id: output0
+    pin:
+      number: 14
+      inverted: false
     inverted: true
-    mode:
-      input: true
-      output: false
-      open_drain: false
-      pullup: false
-      pulldown: false
-    ignore_strapping_warning: false
-    drive_strength: 20.0
-  on_press:
-  - then:
-    - switch.turn_off:
-        id: download_mode
-    - switch.turn_on:
-        id: zigbee_reset
-  disabled_by_default: false
-mdns:
-  services:
-  - service: zb-gw03
-    protocol: _tcp
-    port: 6638
-    txt:
-      name: zb-gw03
-      version: '1.0'
-      radio_type: ezsp
-      baud_rate: '115200'
-      data_flow_control: software
-  disabled: false
+    zero_means_zero: false
+    frequency: 1000.0
+
+light:
+  - platform: monochromatic
+    name: Green LED
+    output: output0
+    restore_mode: ALWAYS_ON
+    gamma_correct: 2.8
+    default_transition_length: 1s
+    flash_transition_length: 0s
+
+i2c:
+  - id: i2c_bus
+    sda: 33
+    scl: 32
+    scan: true
+    frequency: 50000.0
+
+binary_sensor:
+  - platform: gpio
+    name: Zigbee Reset Button
+    icon: mdi:gesture-tap-button
+    pin:
+      number: 34
+      inverted: true
+      mode:
+        input: true
+        output: false
+        pullup: false
+        pulldown: false
+      drive_strength: 20.0
+    on_press:
+      - switch.turn_off: download_mode
+      - switch.turn_on: zigbee_reset
