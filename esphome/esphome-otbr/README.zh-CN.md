@@ -56,7 +56,7 @@ EFR32MG21 跑 **RCP**（Radio Co-Processor）固件，只负责 802.15.4 射频�
 | 上位机软件 | 不需要（自包含） | Zigbee2MQTT / ZHA |
 | HA 集成 | ❌ 不可能（无 REST API） | ✅ 经 Z2M / ZHA |
 | 稳定性 | 实验性 | 稳定、广泛使用 |
-| 框架 | ESP-IDF | Arduino |
+| 框架 | ESP-IDF | ESP-IDF |
 
 > 两种固件需要**不同的 EFR32 镜像**。切换模式意味着两颗芯片都要重刷。
 
@@ -110,7 +110,7 @@ openthread:
     OPENTHREAD_CONFIG_COAP_BLOCKWISE_TRANSFER_ENABLE: "1"
     OPENTHREAD_CONFIG_MAC_DEFAULT_MAX_FRAME_RETRIES_DIRECT: "5"
 
-  network_key: !secret zb_gw03__encryption_key
+  network_key: "0123456789abcdef0123456789abcdef"
 ```
 
 | 参数 | 当前值 | 含义 |
@@ -122,7 +122,7 @@ openthread:
 | `ext_pan_id` | `0xd63e8e3e495ebbc3` | 扩展 PAN ID（8 字节） |
 | `pskc` | `0xc23a...2e27` | Commissioner 预共享密钥（16 字节） |
 | `mesh_local_prefix` | `fd53:145f:ed22:ad81::/64` | on-mesh 地址的 ULA 前缀 |
-| `network_key` | 来自 `secrets.yaml` | Thread 主密钥（16 字节 / 32 位十六进制） |
+| `network_key` | `0123...cdef`（演示） | Thread 主密钥（16 字节 / 32 位十六进制） |
 | `force_dataset` | `true` | 每次启动都用 YAML 里的数据集覆盖已存的 |
 | `backbone` | `ethernet` | Thread↔LAN 桥接走有线接口 |
 
@@ -140,16 +140,32 @@ MAC 重传选项把直连帧重传次数从默认值提高到 5，链路更抗�
 
 ## 5. 编译与烧录
 
-### 5.1 必需的 secrets
+### 5.1 演示密钥与 OTA 密码
 
-配置从 `secrets.yaml` 读取两个值（在 YAML 同目录创建）：
+为了让固件开箱即用，YAML 在两处嵌入了同一个 32 位十六进制（16 字节）值：
 
 ```yaml
-# 32 位十六进制（16 字节）—— 同时作为 Thread network_key 与 OTA 密码
-zb_gw03__encryption_key: "0123456789abcdef0123456789abcdef"
+ota:
+  - platform: esphome
+    password: "0123456789abcdef0123456789abcdef"
+
+openthread:
+  network_key: "0123456789abcdef0123456789abcdef"
 ```
 
-请自行生成随机值，**不要**沿用示例。
+- **Thread 网络密钥**（`openthread.network_key`）—— 所有要加入该 Thread 网络的节点必须使用同一个值。
+- **ESPHome OTA 密码**（`ota.password`）—— 通过 `esphome upload`、ESPHome Dashboard 或 OTA 工具升级
+  ESP32 时需要提供。
+
+该值已提交到仓库，请视为公开值，仅用于演示和首次测试。部署到自己的网络前建议：
+
+1. 将两处都替换为新的 32 位十六进制值；OTA 密码也可以使用其他字符串，两者不必相同。
+2. 重新编译并烧录。修改 `network_key` 会生成不同的 Thread 网络，已有节点需要重新入网。
+3. OTA 升级时使用新密码：Dashboard 会提示输入，CLI 可用
+   `esphome upload esphome_otbr.yaml --device DEVICE_IP --ota-password '<password>'`。
+
+如果不希望把密钥提交到 Git，可以把字面值改回 `!secret ...`，并在 YAML 同目录创建包含同一密钥的
+`secrets.yaml`。
 
 ### 5.2 ESP32 固件
 
@@ -158,7 +174,7 @@ zb_gw03__encryption_key: "0123456789abcdef0123456789abcdef"
 esphome run esphome_otbr.yaml
 ```
 
-- 框架是 **ESP-IDF**（`version: recommended`），首次编译明显比 Arduino 版的 Zigbee 配置更慢。
+- 框架是 **ESP-IDF**（`version: recommended`），首次编译明显比 Arduino 构建更慢。
 - `ota: allow_partition_access: true` 已开启 —— 本构建需要 OTA 能访问分区表。
   OTA 端口为 **3232**。
 
@@ -251,7 +267,8 @@ IPv6 必须保持开启（`network: enable_ipv6: true`）—— Thread 的 on-me
 | `green led` | light | 绿色指示灯（可调亮度/闪烁） |
 | `status_led` | 内部 | 系统状态指示 |
 
-API：端口 **6053**，已启用加密。OTA：端口 **3232**，密码来自 `secrets.yaml`。
+API：端口 **6053**，已启用加密。OTA：端口 **3232**，密码为 YAML 中嵌入的演示密钥
+（见 5.1 节）。
 
 ---
 
@@ -284,7 +301,30 @@ API：端口 **6053**，已启用加密。OTA：端口 **3232**，密码来自 `
 
 ---
 
-## 10. 目录结构
+## 10. 自动构建与发布
+
+`.github/workflows/esphome-otbr.yml` 负责构建本项目并发布 GitHub Release：
+
+- **触发**：push 到 `main` 且改动涉及 `esphome/esphome-otbr/**`（或工作流文件），以及手动
+  `workflow_dispatch`。
+- **版本**：读取 `esphome.project.version`，生成 tag `esphome-otbr-v<version>`。
+- **工具链**：默认 ESPHome `2026.11.2`，手动运行时可以指定其他版本。
+- **凭据**：演示用的 Thread 网络密钥与 OTA 密码直接嵌入在 YAML 中，构建不需要任何仓库 Secret。
+  部署到自己的网络前请替换。
+- **产物**：`zb-gw03-otbr-<version>.factory.bin`、`.ota.bin`、`.bin`、配置文件以及 `SHA256SUMS.txt`。
+- **同版本 Release 已存在时自动跳过**，除非手动运行并勾选 `force`。
+
+发版只需提升版本号并推送：
+
+```yaml
+esphome:
+  project:
+    version: 2.0.2
+```
+
+---
+
+## 11. 目录结构
 
 ```
 esphome-otbr/
@@ -296,7 +336,7 @@ esphome-otbr/
 
 ---
 
-## 11. 参考
+## 12. 参考
 
 - ESPHome OpenThread 组件：<https://esphome.io/components/openthread.html>
 - OpenThread 边界路由器文档：<https://openthread.io/guides/border-router>
@@ -308,10 +348,11 @@ esphome-otbr/
 
 ---
 
-## 12. 注意
+## 13. 注意
 
-- YAML 里硬编码了 **API 加密密钥**；`secrets.yaml` 里放着 OTA 密码与 Thread 网络密钥。
-  公开仓库前请全部替换。
+- YAML 里硬编码了 **API 加密密钥**、**OTA 密码** 与 **Thread 网络密钥**。
+  OTA 密码与 Thread 密钥都使用公开的演示值 `0123456789abcdef0123456789abcdef`。
+  部署到自己的网络前请全部替换；修改 Thread 密钥会生成新的 Thread 网络。
 - Thread 数据集参数（`pskc`、`ext_pan_id`、`mesh_local_prefix`、`pan_id`）是示例值，
   应视为已泄露，请重新生成。
 - ESP32 是边界路由器：只放在可信局域网内，不要把 API / OTA 端口暴露到公网。

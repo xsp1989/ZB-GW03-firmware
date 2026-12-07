@@ -40,7 +40,9 @@ external_components:
 
 ota:
   - platform: esphome
-    password: !secret zb_gw03__encryption_key
+    # Demo key, embedded so the firmware works out of the box. Replace before
+    # using the device on a network you care about.
+    password: "0123456789abcdef0123456789abcdef"
     port: 3232
     allow_partition_access: true
 
@@ -175,7 +177,9 @@ openthread:
     OPENTHREAD_CONFIG_COAP_BLOCKWISE_TRANSFER_ENABLE: "1"
     OPENTHREAD_CONFIG_MAC_DEFAULT_MAX_FRAME_RETRIES_DIRECT: "5"
     
-  network_key: !secret zb_gw03__encryption_key
+  # Demo key, embedded so the firmware works out of the box. Replace before
+  # using the device on a network you care about.
+  network_key: "0123456789abcdef0123456789abcdef"
 
 #wifi:
 #  ssid: !secret wifi_ssid

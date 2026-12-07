@@ -58,7 +58,7 @@ The same hardware supports two completely different firmwares — pick one:
 | Host software | None needed (self-contained) | Zigbee2MQTT / ZHA |
 | HA integration | ❌ not possible (no REST API) | ✅ via Z2M / ZHA |
 | Stability | Experimental | Stable / widely used |
-| Framework | ESP-IDF | Arduino |
+| Framework | ESP-IDF | ESP-IDF |
 
 > The two firmwares need **different EFR32 images**. Switching modes means reflashing both chips.
 
@@ -112,7 +112,7 @@ openthread:
     OPENTHREAD_CONFIG_COAP_BLOCKWISE_TRANSFER_ENABLE: "1"
     OPENTHREAD_CONFIG_MAC_DEFAULT_MAX_FRAME_RETRIES_DIRECT: "5"
 
-  network_key: !secret zb_gw03__encryption_key
+  network_key: "0123456789abcdef0123456789abcdef"
 ```
 
 | Parameter | Current value | Meaning |
@@ -124,7 +124,7 @@ openthread:
 | `ext_pan_id` | `0xd63e8e3e495ebbc3` | Extended PAN ID (8 bytes) |
 | `pskc` | `0xc23a...2e27` | Pre-Shared Key for the Commissioner (16 bytes) |
 | `mesh_local_prefix` | `fd53:145f:ed22:ad81::/64` | ULA prefix for on-mesh addresses |
-| `network_key` | from `secrets.yaml` | Thread master key (16 bytes / 32 hex chars) |
+| `network_key` | `0123...cdef` (demo) | Thread master key (16 bytes / 32 hex chars) |
 | `force_dataset` | `true` | Overwrite the stored dataset on every boot |
 | `backbone` | `ethernet` | Thread↔LAN bridge uses the wired interface |
 
@@ -145,17 +145,36 @@ for a more resilient link.
 
 ## 5. Build & flash
 
-### 5.1 Required secrets
+### 5.1 Demo key and OTA password
 
-The config pulls two values from `secrets.yaml` (create it next to the YAML):
+For out-of-the-box use the same 32-hex-character (16-byte) value is embedded in two places in the YAML:
 
 ```yaml
-# 32 hex characters (16 bytes) — used as the Thread network_key
-# and also as the OTA password
-zb_gw03__encryption_key: "0123456789abcdef0123456789abcdef"
+ota:
+  - platform: esphome
+    password: "0123456789abcdef0123456789abcdef"
+
+openthread:
+  network_key: "0123456789abcdef0123456789abcdef"
 ```
 
-Generate your own random value — do **not** reuse the example.
+- **Thread network key** (`openthread.network_key`) — every node that should join this Thread network
+  must use the same value.
+- **ESPHome OTA password** (`ota.password`) — needed by `esphome upload`, the ESPHome dashboard and OTA
+  tools when updating the ESP32.
+
+This value is committed to the repository, so treat it as public and use it only for demos and first-time
+testing. To secure your own deployment:
+
+1. Replace both occurrences with a new 32-hex-character value. You can also use a different string for the
+   OTA password; the two do not have to match.
+2. Rebuild and flash. Changing `network_key` creates a different Thread network, so existing nodes must
+   join again.
+3. When updating over OTA, use the new password. The dashboard asks for it, and the CLI accepts it with
+   `esphome upload esphome_otbr.yaml --device DEVICE_IP --ota-password '<password>'`.
+
+If you would rather keep the key out of Git, replace the literals with `!secret ...` and create a
+`secrets.yaml` next to the YAML file containing the same key.
 
 ### 5.2 ESP32 firmware
 
@@ -165,7 +184,7 @@ esphome run esphome_otbr.yaml
 ```
 
 - Framework is **ESP-IDF** (`version: recommended`), so the first build takes noticeably longer
-  than the Arduino-based Zigbee config.
+  than an Arduino-based build.
 - `ota: allow_partition_access: true` is set — required so OTA can touch the partition layout used
   by this build. OTA listens on port **3232**.
 
@@ -261,7 +280,8 @@ but very chatty for long-term use. Lower it to `INFO` once things work.
 | `green led` | light | Green indicator (dim / flash) |
 | `status_led` | internal | System status indication |
 
-API: port **6053**, encryption enabled. OTA: port **3232**, password from `secrets.yaml`.
+API: port **6053**, encryption enabled. OTA: port **3232**, password is the demo key embedded in the YAML
+(see section 5.1).
 
 ---
 
@@ -294,7 +314,30 @@ API: port **6053**, encryption enabled. OTA: port **3232**, password from `secre
 
 ---
 
-## 10. Repository layout
+## 10. Automated build & release
+
+`.github/workflows/esphome-otbr.yml` builds this project and publishes a GitHub release:
+
+- **Triggers**: push to `main` when `esphome/esphome-otbr/**` (or the workflow) changes, and manual
+  `workflow_dispatch`.
+- **Version**: read from `esphome.project.version`, producing tag `esphome-otbr-v<version>`.
+- **Toolchain**: ESPHome `2026.11.2` by default; the manual run accepts another version.
+- **Credentials**: the demo Thread network key and OTA password are embedded in the YAML, so the build needs
+  no repository secret. Replace them before using the firmware on a network you care about.
+- **Assets**: `zb-gw03-otbr-<version>.factory.bin`, `.ota.bin`, `.bin`, the YAML file and `SHA256SUMS.txt`.
+- **Existing releases are skipped** unless the manual run enables `force`.
+
+To publish a release, bump the version and push:
+
+```yaml
+esphome:
+  project:
+    version: 2.0.2
+```
+
+---
+
+## 11. Repository layout
 
 ```
 esphome-otbr/
@@ -306,7 +349,7 @@ esphome-otbr/
 
 ---
 
-## 11. References
+## 12. References
 
 - ESPHome OpenThread component: <https://esphome.io/components/openthread.html>
 - OpenThread Border Router docs: <https://openthread.io/guides/border-router>
@@ -318,10 +361,12 @@ esphome-otbr/
 
 ---
 
-## 12. Notes
+## 13. Notes
 
-- The YAML contains a hard-coded **API encryption key**; `secrets.yaml` holds the OTA password
-  and Thread network key. Replace everything before publishing this repo.
+- The YAML contains a hard-coded **API encryption key**, **OTA password** and **Thread network key**.
+  The OTA password and Thread key use the public demo value `0123456789abcdef0123456789abcdef`.
+  Replace all of them before using the device on a network you care about; changing the Thread key
+  creates a new Thread network.
 - The Thread dataset values (`pskc`, `ext_pan_id`, `mesh_local_prefix`, `pan_id`) are example
   values — treat them as compromised and generate new ones.
 - The ESP32 is a border router: keep it on a trusted LAN, and do not expose its API/OTA ports
