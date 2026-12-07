@@ -147,10 +147,10 @@ MAC 重传选项把直连帧重传次数从默认值提高到 5，链路更抗�
 ```yaml
 ota:
   - platform: esphome
-    password: "0123456789abcdef0123456789abcdef"
+    password: "0xdfd34f0f05cad978ec4e32b0413038ff"
 
 openthread:
-  network_key: "0123456789abcdef0123456789abcdef"
+  network_key: "0xdfd34f0f05cad978ec4e32b0413038ff"
 ```
 
 - **Thread 网络密钥**（`openthread.network_key`）—— 所有要加入该 Thread 网络的节点必须使用同一个值。

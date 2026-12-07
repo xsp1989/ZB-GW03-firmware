@@ -30,19 +30,11 @@ esp32:
   flash_size: 4MB
   variant: ESP32
 
-external_components:
-  - source:
-      url: https://github.com/oxan/esphome-stream-server.git
-      ref: master
-      type: git
-    refresh: 1d
-    components: all
-
 ota:
   - platform: esphome
     # Demo key, embedded so the firmware works out of the box. Replace before
     # using the device on a network you care about.
-    password: "0123456789abcdef0123456789abcdef"
+    password: "0xdfd34f0f05cad978ec4e32b0413038ff"
     port: 3232
     allow_partition_access: true
 
@@ -179,7 +171,7 @@ openthread:
     
   # Demo key, embedded so the firmware works out of the box. Replace before
   # using the device on a network you care about.
-  network_key: "0123456789abcdef0123456789abcdef"
+  network_key: "0xdfd34f0f05cad978ec4e32b0413038ff"
 
 #wifi:
 #  ssid: !secret wifi_ssid

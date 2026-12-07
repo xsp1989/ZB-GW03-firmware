@@ -152,10 +152,10 @@ For out-of-the-box use the same 32-hex-character (16-byte) value is embedded in 
 ```yaml
 ota:
   - platform: esphome
-    password: "0123456789abcdef0123456789abcdef"
+    password: "0xdfd34f0f05cad978ec4e32b0413038ff"
 
 openthread:
-  network_key: "0123456789abcdef0123456789abcdef"
+  network_key: "0xdfd34f0f05cad978ec4e32b0413038ff"
 ```
 
 - **Thread network key** (`openthread.network_key`) — every node that should join this Thread network
