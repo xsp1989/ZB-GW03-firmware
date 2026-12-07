@@ -21,6 +21,11 @@ on:
         required: false
         type: boolean
         default: false
+      safeboot:
+        description: 'Build and include a self-built safeboot image'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -104,14 +109,14 @@ jobs:
           PY
 
   # ---------------------------------------------------------------------------
-  # 2. Build the safeboot image first
+  # 2. Optionally build the safeboot image (manual runs only)
   #    Tasmota needs a safeboot image to create .factory.bin. Building it here from
   #    the same tag avoids downloading it from ota.tasmota.com during the build.
   # ---------------------------------------------------------------------------
   safeboot:
     name: Build safeboot image
     needs: prepare
-    if: needs.prepare.outputs.skip != 'true'
+    if: needs.prepare.outputs.skip != 'true' && github.event_name == 'workflow_dispatch' && inputs.safeboot
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -162,7 +167,11 @@ jobs:
   build:
     name: Build ${{ matrix.env }}
     needs: [prepare, safeboot]
-    if: needs.prepare.outputs.skip != 'true'
+    if: >-
+      always() &&
+      needs.prepare.result == 'success' &&
+      needs.prepare.outputs.skip != 'true' &&
+      (needs.safeboot.result == 'success' || needs.safeboot.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -200,6 +209,7 @@ jobs:
       # post_esp32.py prefers variants/tasmota/tasmota32-safeboot.bin and does not
       # download anything when that file exists and is a valid ESP image.
       - name: Provide self-built safeboot image
+        if: inputs.safeboot
         uses: actions/download-artifact@v4
         with:
           name: safeboot
@@ -207,6 +217,7 @@ jobs:
 
       # also stage it in firmware/firmware/ for the GitHub Actions copy branch upstream
       - name: Stage safeboot for factory merge
+        if: inputs.safeboot
         shell: bash
         run: |
           set -euo pipefail
@@ -262,7 +273,11 @@ jobs:
   release:
     name: Publish release
     needs: [prepare, build]
-    if: needs.prepare.outputs.skip != 'true'
+    if: >-
+      always() &&
+      needs.prepare.result == 'success' &&
+      needs.prepare.outputs.skip != 'true' &&
+      needs.build.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
