@@ -4,6 +4,9 @@ substitutions:
 
 esphome:
   name: zb-gw03
+  # `openthread.border_router.backbone` was added in 2026.12. Until the
+  # stable 2026.12.0 is released, use 2026.12.0b1 from PyPI.
+  min_version: "2026.12.0b1"
   project:
     name: syssi.esphome-zb-gw03
     version: 2.0.1

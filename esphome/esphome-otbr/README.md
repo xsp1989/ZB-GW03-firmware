@@ -178,6 +178,16 @@ If you would rather keep the key out of Git, replace the literals with `!secret 
 
 ### 5.2 ESP32 firmware
 
+`backbone: ethernet` requires ESPHome **2026.12 or newer**. Until 2026.12.0 is released as stable,
+install the beta:
+
+```bash
+python -m pip install --upgrade "esphome==2026.12.0b1"
+esphome version
+```
+
+Then run:
+
 ```bash
 # run from this directory
 esphome run esphome_otbr.yaml
@@ -321,7 +331,8 @@ API: port **6053**, encryption enabled. OTA: port **3232**, password is the demo
 - **Triggers**: push to `main` when `esphome/esphome-otbr/**` (or the workflow) changes, and manual
   `workflow_dispatch`.
 - **Version**: read from `esphome.project.version`, producing tag `esphome-otbr-v<version>`.
-- **Toolchain**: ESPHome `2026.11.2` by default; the manual run accepts another version.
+- **Toolchain**: ESPHome `2026.12.0b1` by default (`backbone: ethernet` needs 2026.12+; switch to
+  `2026.12.0` once it is released); the manual run accepts another version.
 - **Credentials**: the demo Thread network key and OTA password are embedded in the YAML, so the build needs
   no repository secret. Replace them before using the firmware on a network you care about.
 - **Assets**: `zb-gw03-otbr-<version>.factory.bin`, `.ota.bin`, `.bin`, the YAML file and `SHA256SUMS.txt`.

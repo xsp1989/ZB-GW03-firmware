@@ -169,6 +169,15 @@ openthread:
 
 ### 5.2 ESP32 固件
 
+`backbone: ethernet` 需要 ESPHome **2026.12 或更高版本**。在 2026.12.0 正式版发布前，请安装 beta：
+
+```bash
+python -m pip install --upgrade "esphome==2026.12.0b1"
+esphome version
+```
+
+然后运行：
+
 ```bash
 # 在本目录下执行
 esphome run esphome_otbr.yaml
@@ -308,7 +317,8 @@ API：端口 **6053**，已启用加密。OTA：端口 **3232**，密码为 YAML
 - **触发**：push 到 `main` 且改动涉及 `esphome/esphome-otbr/**`（或工作流文件），以及手动
   `workflow_dispatch`。
 - **版本**：读取 `esphome.project.version`，生成 tag `esphome-otbr-v<version>`。
-- **工具链**：默认 ESPHome `2026.11.2`，手动运行时可以指定其他版本。
+- **工具链**：默认 ESPHome `2026.12.0b1`（`backbone: ethernet` 需要 2026.12+，正式版发布后改为
+  `2026.12.0`）；手动运行时可以指定其他版本。
 - **凭据**：演示用的 Thread 网络密钥与 OTA 密码直接嵌入在 YAML 中，构建不需要任何仓库 Secret。
   部署到自己的网络前请替换。
 - **产物**：`zb-gw03-otbr-<version>.factory.bin`、`.ota.bin`、`.bin`、配置文件以及 `SHA256SUMS.txt`。
