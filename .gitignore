@@ -1,6 +1,9 @@
 # ESPHome build trees
 esphome/**/.esphome/
 
+# Local ESPHome secrets
+esphome/**/secrets.yaml
+
 # Python bytecode
 __pycache__/
 *.pyc
