@@ -73,42 +73,42 @@
   }
 
   const LABEL = {
-    idle: "空闲",
-    receiving: "正在接收固件",
-    validating: "固件已收到，正在校验",
-    preparing: "正在进入 EFR32 Bootloader",
-    flashing: "正在写入 EFR32",
-    rebooting: "正在重启 EFR32",
-    verifying: "正在验证 EFR32",
-    success: "升级完成",
-    failed: "升级失败",
+    idle: "Idle",
+    receiving: "Receiving firmware",
+    validating: "Firmware received, validating",
+    preparing: "Entering EFR32 bootloader",
+    flashing: "Writing EFR32",
+    rebooting: "Restarting EFR32",
+    verifying: "Verifying EFR32",
+    success: "Update complete",
+    failed: "Update failed",
   };
 
   function renderStatus(st) {
     const label = LABEL[st.status] || st.status;
     if (st.status === "success") {
       setBar(100);
-      setLine("升级完成：EFR32 已确认运行新固件", "ok");
+      setLine("Update complete: EFR32 is confirmed running the new firmware", "ok");
       setBusy(false);
       return true;
     }
     if (st.status === "failed") {
-      setLine("升级失败：" + (st.message || "未知原因"), "err");
+      setLine("Update failed: " + (st.message || "unknown reason"), "err");
       setBusy(false);
       return true;
     }
     if (st.status === "idle") {
-      setLine("就绪");
+      setLine("Ready");
       setBar(0);
       return false;
     }
     if (st.status === "receiving") {
-      setLine(label + "（" + (st.received || 0) + " 字节）");
+      setLine(label + " (" + (st.received || 0) + " bytes)");
     } else if (st.status === "flashing") {
       setBar(st.progress || 0);
-      setLine(label + " " + (st.progress || 0) + "%（" + (st.sent || 0) + " / " + (st.total || 0) + " 字节）");
+      setLine(label + " " + (st.progress || 0) + "% (" + (st.sent || 0) + " / " + (st.total || 0) + " bytes)");
     } else {
-      setLine(label + "…");
+      setLine(label + "...");
     }
     return false;
   }
@@ -134,15 +134,15 @@
   function upload(file) {
     if (busy) return;
     if (!file) {
-      setLine("请先选择 EFR32 固件文件（.gbl / .ota）", "err");
+      setLine("Please select an EFR32 firmware file first (.gbl / .ota)", "err");
       return;
     }
     if (!/\.(gbl|ebl|ota|bin)$/i.test(file.name)) {
-      if (!confirm("文件扩展名不是 .gbl/.ebl/.ota/.bin，仍要上传吗？")) return;
+      if (!confirm("The file extension is not .gbl/.ebl/.ota/.bin. Upload anyway?")) return;
     }
     setBusy(true);
     setBar(0);
-    setLine("正在上传 " + file.name + "（" + file.size + " 字节）…");
+    setLine("Uploading " + file.name + " (" + file.size + " bytes)...");
 
     const form = new FormData();
     form.append("file", file, file.name);
@@ -153,7 +153,7 @@
       if (!e.lengthComputable) return;
       const pct = Math.round((e.loaded / e.total) * 100);
       setBar(pct * 0.5); // first half of the bar is the HTTP upload
-      setLine("上传中 " + pct + "%（" + e.loaded + " / " + e.total + " 字节）");
+      setLine("Uploading " + pct + "% (" + e.loaded + " / " + e.total + " bytes)");
     };
     xhr.onload = () => {
       let body = {};
@@ -161,17 +161,17 @@
         body = JSON.parse(xhr.responseText);
       } catch (e) {}
       if (xhr.status === 200) {
-        setLine("上传完成，正在启动 EFR32 升级…");
+        setLine("Upload complete, starting EFR32 update...");
         poll();
       } else {
         setBusy(false);
         setBar(0);
-        setLine("上传被拒绝：" + (body.message || xhr.status), "err");
+        setLine("Upload rejected: " + (body.message || xhr.status), "err");
       }
     };
     xhr.onerror = () => {
       setBusy(false);
-      setLine("上传失败：网络错误（设备可能正在重启）", "err");
+      setLine("Upload failed: network error (the device may be rebooting)", "err");
     };
     xhr.send(form);
   }
@@ -179,7 +179,7 @@
   function createCard() {
     header = document.createElement("div");
     header.className = "tab-header";
-    header.textContent = "EFR32MG21 固件升级";
+    header.textContent = "EFR32MG21 firmware update";
 
     card = document.createElement("div");
     card.id = CARD_ID;
@@ -188,12 +188,12 @@
     // <esp-app> shadow root, and this way they move together with the card.
     card.innerHTML =
       "<style>" + STYLE + "</style>" +
-      '<div class="sub">Zigbee 射频模块固件（GBL / EBL），通过 ESP32 串口写入</div>' +
+      '<div class="sub">Zigbee radio module firmware (GBL / EBL), written through the ESP32 serial port</div>' +
       '<div class="row"><input id="efr32-ota-file" type="file" class="btn" accept=".gbl,.ebl,.ota,.bin">' +
-      '<button id="efr32-ota-btn">开始升级</button></div>' +
+      '<button id="efr32-ota-btn">Start update</button></div>' +
       '<div class="bar"><i id="efr32-ota-bar"></i></div>' +
-      '<div class="line" id="efr32-ota-line">就绪</div>' +
-      '<div class="hint">升级期间 Zigbee 会中断 1–2 分钟；请先断开 Zigbee2MQTT / serialx 等串口客户端。</div>';
+      '<div class="line" id="efr32-ota-line">Ready</div>' +
+      '<div class="hint">Zigbee is interrupted for 1-2 minutes during the update; disconnect Zigbee2MQTT / serialx and any other serial client first.</div>';
 
     card.querySelector("#efr32-ota-btn").addEventListener("click", () => {
       const input = card.querySelector("#efr32-ota-file");
