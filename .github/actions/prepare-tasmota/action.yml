@@ -61,4 +61,4 @@ runs:
       run: |
         set -euo pipefail
         cp tasmota/platformio_override.ini Tasmota/platformio_override.ini
-        cp tasmota/user_config_override.h Tasmota/user_config_override.h
+        cp tasmota/user_config_override.h Tasmota/tasmota/user_config_override.h
