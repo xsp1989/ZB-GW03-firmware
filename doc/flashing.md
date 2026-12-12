@@ -67,7 +67,7 @@ The three ESP32 firmware flavours:
 
 **Software (pick one)**
 
-- [Flash Download Tool](https://www.espressif.com.cn/zh-hans/support/download/other-tools) (Windows GUI, section 5)
+- [Flash Download Tool](https://www.espressif.com.cn/en/support/download/other-tools) (Windows GUI, section 5)
 - `esptool` (command line, cross-platform, section 6)
 - ESPHome (section 7)
 
@@ -122,13 +122,9 @@ mode. The status LED lighting up means it booted normally.
 
 Get the Flash Download Tool from Espressif's download page:
 
-![Espressif download page](images/flash-tool-download.png)
+![Flash Download Tools on Espressif's download page](images/flash-tool-download-en.png)
 
-<https://www.espressif.com.cn/zh-hans/support/download/other-tools>
-
-A pre-packaged copy is also distributed by Zhiyi Technology (Baidu Netdisk:
-<https://pan.baidu.com/s/1UPJ3_zd_oP3twN_4dWR7Jg?pwd=azoz>, path
-`知易科技产品及Zigbee模组资料\ZB-GW03以太网网关\ESP32固件烧录工具.zip`).
+<https://www.espressif.com.cn/en/support/download/other-tools>
 
 ### 5.2 Select the chip type
 
@@ -530,7 +526,7 @@ to its factory firmware:
 
 ## 14. References
 
-- Espressif Flash Download Tool: <https://www.espressif.com.cn/zh-hans/support/download/other-tools>
+- Espressif Flash Download Tool: <https://www.espressif.com.cn/en/support/download/other-tools>
 - esptool: <https://github.com/espressif/esptool>
 - syssi/esphome-zb-gw03 flashing guide: <https://github.com/syssi/esphome-zb-gw03/blob/main/docs/flashing.md>
 - syssi/esphome-zb-gw03 router conversion: <https://github.com/syssi/esphome-zb-gw03/blob/main/docs/router.md>
