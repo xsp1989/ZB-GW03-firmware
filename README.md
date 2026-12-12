@@ -1,5 +1,7 @@
 # Tasmota firmware for ZB-GW03
 
+**English** | [简体中文](README.zh-CN.md)
+
 Custom Tasmota builds for the ZB-GW03 Zigbee gateway (ESP32 + EFR32MG21 Zigbee bridge + LAN8720 Ethernet).
 
 This repository also ships **ESPHome** configurations for the same hardware — see
@@ -27,15 +29,10 @@ This repository also ships **ESPHome** configurations for the same hardware — 
 
 ## Flashing
 
-**OTA** — Tasmota Web UI → *Firmware Upgrade* → select `tasmota32-ZB-GW03-XX.bin` (the matching `.bin.gz` works too when present).
+The board carries two programmable chips that need different firmware. Wiring, serial and OTA flashing, choosing the
+right file, and replacing the EFR32 co-processor firmware are all covered in the flashing guide:
 
-**Serial**
-
-```
-esptool.py --chip esp32 --baud 460800 write_flash 0x0 tasmota32-ZB-GW03-XX.factory.bin
-```
-
-The module template, GPIO layout, Zigbee and Ethernet settings are applied at compile time, so no manual template configuration is needed after flashing.
+**📖 [Flashing guide (English)](doc/flashing.md) · [烧录说明（中文）](doc/flashing.zh-CN.md)**
 
 ## ESPHome variants
 
