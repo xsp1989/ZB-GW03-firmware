@@ -47,7 +47,7 @@
 | --- | --- | --- |
 | EFR32 固件 | `EZSP`（`ncp-uart-hw`） | `ot-rcp`（RCP） |
 | UART 波特率 | 115200 | 230400 |
-| ESP32 框架 | Arduino | ESP-IDF |
+| EFR32 升级 | Web UI 卡片或 telnet 6638 | 不支持 —— 需先刷串口服务器固件再升级 |
 | 主机软件 | Z2M / ZHA | 无（自带） |
 | 稳定性 | 稳定 | 实验性 |
 

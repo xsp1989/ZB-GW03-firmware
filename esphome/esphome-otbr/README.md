@@ -57,8 +57,8 @@ The same hardware supports two completely different firmwares — pick one:
 | UART baud | **230400** | 115200 |
 | Host software | None needed (self-contained) | Zigbee2MQTT / ZHA |
 | HA integration | ❌ not possible (no REST API) | ✅ via Z2M / ZHA |
+| EFR32 upgrade | not available — flash it from the serial server firmware | Web UI card or telnet 6638 |
 | Stability | Experimental | Stable / widely used |
-| Framework | ESP-IDF | ESP-IDF |
 
 > The two firmwares need **different EFR32 images**. Switching modes means reflashing both chips.
 

@@ -50,7 +50,7 @@ Quick comparison:
 | --- | --- | --- |
 | EFR32 firmware | `EZSP` (`ncp-uart-hw`) | `ot-rcp` (RCP) |
 | UART baud | 115200 | 230400 |
-| ESP32 framework | Arduino | ESP-IDF |
+| EFR32 upgrade | Web UI card or telnet 6638 | not available — flash it from the serial server firmware |
 | Host software | Z2M / ZHA | none (self-contained) |
 | Stability | stable | experimental |
 
