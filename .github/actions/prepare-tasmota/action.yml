@@ -62,3 +62,5 @@ runs:
         set -euo pipefail
         cp tasmota/platformio_override.ini Tasmota/platformio_override.ini
         cp tasmota/user_config_override.h Tasmota/tasmota/user_config_override.h
+        cp tasmota/patch/easyiot-zb-gw03.patch Tasmota/easyiot-zb-gw03.patch
+        git apply --directory=Tasmota Tasmota/easyiot-zb-gw03.patch

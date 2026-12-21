@@ -63,8 +63,8 @@
 #undef SHELLY_CMDS       // Add command to send co-processor commands (+0k3 code)
 #undef SHELLY_FW_UPGRADE // Add firmware upgrade option for co-processor (+3k4 code)
 #undef SHELLY_VOLTAGE_MON                     // Add support for reading voltage and current measurment (-0k0 code)
-//#undef USE_AUTOCONF
-#undef USE_BERRY
+#undef USE_AUTOCONF
+//#undef USE_BERRY
 
   // -- Optional light modules ----------------------
 #undef USE_LIGHT                         // Add support for light control

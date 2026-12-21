@@ -1,0 +1,167 @@
+diff --git a/tasmota/include/tasmota_template.h b/tasmota/include/tasmota_template.h
+index 9b3b12a95..d05991993 100644
+--- a/tasmota/include/tasmota_template.h
++++ b/tasmota/include/tasmota_template.h
+@@ -3735,6 +3735,10 @@ enum SupportedModulesESP32 {
+   ODROID_GO,
+   ESP32_SOLO,
+   WT32_ETH01,
++#ifdef FIRMWARE_EASYIOT
++  EASYIOT_ZB_GW03_ZIGBEE,          // EasyIoT ZB-GW03 using Zigbee serial interface on UART
++  EASYIOT_ZB_GW03_TCP,             // EasyIoT ZB-GW03 using TCP serial bridge on UART
++#endif  // FIRMWARE_EASYIOT
+   MAXMODULE };
+ 
+ // Default module settings
+@@ -3752,6 +3756,10 @@ const uint8_t kModuleNiceList[] PROGMEM = {
+ #ifdef USE_WT32_ETH01
+   WT32_ETH01,
+ #endif  // USE_WT32_ETH01
++#ifdef FIRMWARE_EASYIOT
++  EASYIOT_ZB_GW03_ZIGBEE,
++  EASYIOT_ZB_GW03_TCP,
++#endif  // FIRMWARE_EASYIOT
+ };
+ 
+ // !!! Update this list in the same order as kModuleNiceList !!!
+@@ -3769,6 +3777,10 @@ const char kModuleNames[] PROGMEM =
+ #ifdef USE_WT32_ETH01
+   "WT32-Eth01|"
+ #endif  // USE_WT32_ETH01
++#ifdef FIRMWARE_EASYIOT
++  "ZB-GW03-zigbee|"
++  "ZB-GW03-TCP|"
++#endif  // FIRMWARE_EASYIOT
+   ;
+ 
+ // !!! Update this list in the same order as SupportedModulesESP32 !!!
+@@ -3960,6 +3972,95 @@ const mytmplt kModules[] PROGMEM = {
+   },
+ #endif  // USE_WT32_ETH01
+ 
++#ifdef FIRMWARE_EASYIOT
++  {                              // EASYIOT_ZB_GW03_ZIGBEE - EasyIoT ZB-GW03 using Zigbee serial interface on UART
++    0,                           // 0       (I)O                GPIO0
++    0,                           // 1       IO     TXD0         GPIO1
++    AGPIO(GPIO_ZIGBEE_TX),       // 2       IO                  GPIO2, Zigbee serial TX
++    0,                           // 3       IO     RXD0         GPIO3
++    AGPIO(GPIO_ZIGBEE_RX),       // 4       IO                  GPIO4, Zigbee serial RX
++    0,                           // 5       IO                  GPIO5
++                                 // 6       IO                  Remapped to 28
++                                 // 7       IO                  Remapped to 29
++                                 // 8       IO                  Remapped to 30
++    0,                           // 9       IO                  GPIO9
++    0,                           // 10      IO                  GPIO10
++                                 // 11      IO                  Remapped to 31
++    AGPIO(GPIO_ZIGBEE_RST) + AGMAX(2), // 12  IO                GPIO12, Zigbee reset (bootloader mode)
++    AGPIO(GPIO_ZIGBEE_RST),      // 13      IO                  GPIO13, Zigbee reset
++    AGPIO(GPIO_LED1_INV),        // 14      IO                  GPIO14, LED1 inverted
++    AGPIO(GPIO_LEDLNK),          // 15      IO                  GPIO15, Link LED
++    AGPIO(GPIO_ETH_PHY_POWER),   // 16      IO                  GPIO16, Ethernet PHY power
++    0,                           // 17      IO                  GPIO17
++    AGPIO(GPIO_ETH_PHY_MDIO),    // 18      IO                  GPIO18, Ethernet PHY MDIO
++    0,                           // 19      IO                  GPIO19
++    0,                           // 20
++    0,                           // 21      IO                  GPIO21
++    0,                           // 22      IO                  GPIO22
++    AGPIO(GPIO_ETH_PHY_MDC),     // 23      IO                  GPIO23, Ethernet PHY MDC
++    0,                           // 24
++    0,                           // 25      IO                  GPIO25
++    0,                           // 26      IO                  GPIO26
++    0,                           // 27      IO                  GPIO27
++    0,                           // 6       IO                  GPIO6, Flash CLK
++    0,                           // 7       IO                  GPIO7, Flash D0
++    0,                           // 8       IO                  GPIO8, Flash D1
++    0,                           // 11      IO                  GPIO11, Flash CMD
++    AGPIO(GPIO_I2C_SCL),         // 32      IO                  GPIO32, I2C SCL
++    AGPIO(GPIO_I2C_SDA),         // 33      IO                  GPIO33, I2C SDA
++    AGPIO(GPIO_KEY1),            // 34      IO                  GPIO34, Button
++    0,                           // 35      I   NO PULLUP       GPIO35
++    0,                           // 36      I   NO PULLUP       GPIO36
++    0,                           // 37          NO PULLUP
++    0,                           // 38          NO PULLUP
++    0,                           // 39      I   NO PULLUP       GPIO39
++    0                            // Flag
++  },
++  {                              // EASYIOT_ZB_GW03_TCP - EasyIoT ZB-GW03 using TCP serial bridge on UART
++    0,                           // 0       (I)O                GPIO0
++    0,                           // 1       IO     TXD0         GPIO1
++    AGPIO(GPIO_TCP_TX),          // 2       IO                  GPIO2, TCP serial bridge TX
++    0,                           // 3       IO     RXD0         GPIO3
++    AGPIO(GPIO_TCP_RX),          // 4       IO                  GPIO4, TCP serial bridge RX
++    0,                           // 5       IO                  GPIO5
++                                 // 6       IO                  Remapped to 28
++                                 // 7       IO                  Remapped to 29
++                                 // 8       IO                  Remapped to 30
++    0,                           // 9       IO                  GPIO9
++    0,                           // 10      IO                  GPIO10
++                                 // 11      IO                  Remapped to 31
++    AGPIO(GPIO_ZIGBEE_RST) + AGMAX(2), // 12  IO                GPIO12, Zigbee reset (bootloader mode)
++    AGPIO(GPIO_ZIGBEE_RST),      // 13      IO                  GPIO13, Zigbee reset
++    AGPIO(GPIO_LED1_INV),        // 14      IO                  GPIO14, LED1 inverted
++    AGPIO(GPIO_LEDLNK),          // 15      IO                  GPIO15, Link LED
++    AGPIO(GPIO_ETH_PHY_POWER),   // 16      IO                  GPIO16, Ethernet PHY power
++    0,                           // 17      IO                  GPIO17
++    AGPIO(GPIO_ETH_PHY_MDIO),    // 18      IO                  GPIO18, Ethernet PHY MDIO
++    0,                           // 19      IO                  GPIO19
++    0,                           // 20
++    0,                           // 21      IO                  GPIO21
++    0,                           // 22      IO                  GPIO22
++    AGPIO(GPIO_ETH_PHY_MDC),     // 23      IO                  GPIO23, Ethernet PHY MDC
++    0,                           // 24
++    0,                           // 25      IO                  GPIO25
++    0,                           // 26      IO                  GPIO26
++    0,                           // 27      IO                  GPIO27
++    0,                           // 6       IO                  GPIO6, Flash CLK
++    0,                           // 7       IO                  GPIO7, Flash D0
++    0,                           // 8       IO                  GPIO8, Flash D1
++    0,                           // 11      IO                  GPIO11, Flash CMD
++    AGPIO(GPIO_I2C_SCL),         // 32      IO                  GPIO32, I2C SCL
++    AGPIO(GPIO_I2C_SDA),         // 33      IO                  GPIO33, I2C SDA
++    AGPIO(GPIO_KEY1),            // 34      IO                  GPIO34, Button
++    0,                           // 35      I   NO PULLUP       GPIO35
++    0,                           // 36      I   NO PULLUP       GPIO36
++    0,                           // 37          NO PULLUP
++    0,                           // 38          NO PULLUP
++    0,                           // 39      I   NO PULLUP       GPIO39
++    0                            // Flag
++  },
++#endif  // FIRMWARE_EASYIOT
++
+ };
+ 
+ /*********************************************************************************************\
+diff --git a/tasmota/tasmota_xdrv_driver/xdrv_01_9_webserver.ino b/tasmota/tasmota_xdrv_driver/xdrv_01_9_webserver.ino
+index 8c478eff3..e4accdc41 100644
+--- a/tasmota/tasmota_xdrv_driver/xdrv_01_9_webserver.ino
++++ b/tasmota/tasmota_xdrv_driver/xdrv_01_9_webserver.ino
+@@ -195,6 +195,9 @@ const char HTTP_SCRIPT_TEMPLATE4[] PROGMEM =
+     "if(" STR(USER_MODULE) "==c){"
+       "g=o.shift();"
+       "eb('g99').value=g;"                // Set BASE for initial select
++#ifdef FIRMWARE_EASYIOT
++      "if(eb('g99').selectedIndex<0){eb('g99').selectedIndex=0;}"  // Hidden BASE: fall back to first visible module
++#endif  // FIRMWARE_EASYIOT
+     "}"
+   "}"
+   "function st(t){"
+@@ -2335,6 +2338,9 @@ void HandleTemplateConfiguration(void) {
+   WSContentSend_P(HTTP_SCRIPT_TEMPLATE4);
+   for (uint32_t i = 0; i < sizeof(kModuleNiceList); i++) {  // "}2'%d'>%s (%d)}3" - "}2'0'>Sonoff Basic (1)}3"
+     uint32_t midx = pgm_read_byte(kModuleNiceList + i);
++#ifdef FIRMWARE_EASYIOT
++    if (WEMOS_MODULE == midx) { continue; }  // Hide default ESP32-DevKit template
++#endif  // FIRMWARE_EASYIOT
+     WSContentSend_P(HTTP_MODULE_TEMPLATE_REPLACE_INDEX, midx, AnyModuleName(midx).c_str(), midx +1);
+   }
+   WSContentSend_P(HTTP_SCRIPT_TEMPLATE5);
+@@ -2486,6 +2492,9 @@ void HandleModuleConfiguration(void) {
+       vidx = 0;
+     } else {
+       midx = pgm_read_byte(kModuleNiceList + i -1);
++#ifdef FIRMWARE_EASYIOT
++      if (midx != Settings->module) { continue; }  // Only list the user template (and the active module if not user template)
++#endif  // FIRMWARE_EASYIOT
+       vidx = midx +1;
+     }
+     WSContentSend_P(HTTP_MODULE_TEMPLATE_REPLACE_INDEX, midx, AnyModuleName(midx).c_str(), vidx);
